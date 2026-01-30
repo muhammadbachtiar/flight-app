@@ -59,7 +59,7 @@ function FlightSearchContent() {
 
         {!hasSearched && !isPending && (
           <Alert
-            title="Welcome to Flight Search Engine"
+            message="Welcome to Flight Search Engine"
             description="Loading sample flights... Try changing the search criteria above!"
             type="info"
             showIcon
@@ -80,7 +80,7 @@ function FlightSearchContent() {
           <>
             {flights.length === 8 && (
               <Alert
-                title="Using Mock Data"
+                message="Using Mock Data"
                 description="These are sample flights for demonstration. Add Amadeus API credentials in .env.local for real data."
                 type="warning"
                 closable
@@ -109,7 +109,7 @@ function FlightSearchContent() {
 
         {!isPending && !isError && hasSearched && flights.length === 0 && (
           <Alert
-            title="No Flights Found"
+            message="No Flights Found"
             description="No flights available for this route. Try different airports or dates."
             type="info"
             showIcon
