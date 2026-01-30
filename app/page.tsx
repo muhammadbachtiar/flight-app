@@ -1,65 +1,130 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState, useEffect, useRef } from 'react';
+import SearchForm from '@/components/search/SearchForm';
+import FilterPanel from '@/components/filters/FilterPanel';
+import FlightList from '@/components/results/FlightList';
+import PriceDistributionChart from '@/components/charts/PriceDistributionChart';
+import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
+import ErrorBoundary from '@/components/ui/ErrorBoundary';
+import MobileFilterDrawer from '@/components/ui/MobileFilterDrawer';
+import { FilterProvider, useFilters } from '@/contexts/FilterContext';
+import { useFlightSearch } from '@/hooks/useFlightSearch';
+import { useFilteredFlights } from '@/hooks/useFilteredFlights';
+import { Flight } from '@/types/flight.types';
+import { Alert } from 'antd';
+
+function FlightSearchContent() {
+  const { mutate, data, isPending, isError, error } = useFlightSearch();
+  const { initializeFilters, filters } = useFilters();
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
+  const hasLoadedInitial = useRef(false);
+
+  useEffect(() => {
+    if (data) {
+      setFlights(data);
+      initializeFilters(data);
+    }
+  }, [data, initializeFilters]);
+
+  useEffect(() => {
+    if (!hasLoadedInitial.current) {
+      hasLoadedInitial.current = true;
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const dateStr = tomorrow.toISOString().split('T')[0];
+      
+      mutate({
+        origin: 'JFK',
+        destination: 'LAX',
+        date: dateStr,
+        adults: 1,
+      });
+      setHasSearched(true);
+    }
+  }, [mutate]);
+
+  const filteredFlights = useFilteredFlights(flights, filters);
+
+  const handleSearch = (params: { origin: string; destination: string; date: string }) => {
+    mutate(params);
+    setHasSearched(true);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="w-full min-h-screen">
+      <div className="container mx-auto px-6 py-8">
+        <SearchForm onSearch={handleSearch} loading={isPending} />
+
+        {!hasSearched && !isPending && (
+          <Alert
+            title="Welcome to Flight Search Engine"
+            description="Loading sample flights... Try changing the search criteria above!"
+            type="info"
+            showIcon
+            className="mb-6"
+          />
+        )}
+
+        {isError && (
+          <ErrorBoundary
+            error={(error as any)?.response?.data?.error || 'Failed to search flights'}
+            onRetry={() => {}}
+          />
+        )}
+
+        {isPending && <LoadingSkeleton />}
+
+        {!isPending && !isError && flights.length > 0 && (
+          <>
+            {flights.length === 8 && (
+              <Alert
+                title="Using Mock Data"
+                description="These are sample flights for demonstration. Add Amadeus API credentials in .env.local for real data."
+                type="warning"
+                closable
+                className="mb-6"
+              />
+            )}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <div className="lg:col-span-3">
+                <div className="hidden lg:block">
+                  <FilterPanel />
+                </div>
+                <div className="lg:hidden">
+                  <MobileFilterDrawer />
+                </div>
+              </div>
+
+              <div className="lg:col-span-9">
+                <div className="mb-8">
+                  <PriceDistributionChart flights={filteredFlights} />
+                </div>
+                <FlightList flights={filteredFlights} />
+              </div>
+            </div>
+          </>
+        )}
+
+        {!isPending && !isError && hasSearched && flights.length === 0 && (
+          <Alert
+            title="No Flights Found"
+            description="No flights available for this route. Try different airports or dates."
+            type="info"
+            showIcon
+            className="mb-6"
+          />
+        )}
+      </div>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <FilterProvider>
+      <FlightSearchContent />
+    </FilterProvider>
   );
 }
